@@ -1,0 +1,357 @@
+
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Hello Tracking — Prototype</title>
+  <style>
+    /* Reset + base */
+    * { box-sizing: border-box; }
+    html,body { height:100%; margin:0; font-family: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial; background: linear-gradient(180deg,#d9f0ff 0%, #dffff4 60%, #eaf6ff 100%); color:#0b2330; -webkit-font-smoothing:antialiased; }
+    .app { max-width:1100px; margin:28px auto; padding:20px; display:grid; grid-template-columns: 420px 1fr; gap:26px; align-items:start; }
+
+    /* Left column (menu & seat preview) */
+    .panel { background: rgba(255,255,255,0.55); border-radius:18px; padding:18px; box-shadow: 0 6px 18px rgba(11,35,48,0.08); backdrop-filter: blur(8px); border: 1px solid rgba(255,255,255,0.6); }
+    .topbar { display:flex; gap:12px; align-items:center; margin-bottom:14px; }
+    .title { font-weight:700; font-size:20px; flex:1; color:#073645; display:flex; align-items:center; gap:10px; }
+    .lang-toggle { background: rgba(7,54,69,0.06); padding:6px 10px; border-radius:999px; font-weight:600; font-size:13px; cursor:pointer; display:flex; gap:6px; align-items:center; }
+    .search { display:flex; gap:10px; align-items:center; margin-bottom:16px; }
+    .search input { flex:1; padding:14px 16px; border-radius:12px; border: none; outline:none; font-size:15px; background: rgba(255,255,255,0.8); box-shadow: inset 0 1px 0 rgba(0,0,0,0.03); }
+    .icon-btn { width:46px; height:46px; border-radius:12px; display:grid; place-items:center; cursor:pointer; background: rgba(7,54,69,0.06); border:none; }
+
+    /* Action buttons */
+    .actions { display:grid; grid-template-columns: 1fr 1fr; gap:12px; margin-bottom:18px; }
+    .action { background: linear-gradient(180deg, rgba(255,255,255,0.85), rgba(255,255,255,0.75)); padding:14px; border-radius:12px; display:flex; align-items:center; gap:12px; cursor:pointer; transition: transform .12s ease, box-shadow .12s ease; box-shadow: 0 6px 14px rgba(7,54,69,0.06); }
+    .action:hover { transform: translateY(-4px); box-shadow: 0 10px 20px rgba(7,54,69,0.08); }
+    .action .aicon { width:44px; height:44px; border-radius:10px; display:grid; place-items:center; background: linear-gradient(180deg,#e6fbff,#dbf7ff); }
+    .action h4 { margin:0; font-size:14px; font-weight:700; color:#05323b; }
+    .action p { margin:0; font-size:12px; opacity:0.8; color:#0b3b45; }
+
+    /* Seat preview box (small) */
+    .seat-box { display:flex; gap:18px; align-items:center; padding:12px; border-radius:12px; background: rgba(255,255,255,0.7); }
+    .seat-grid { display:grid; grid-template-columns: repeat(4,38px); gap:10px; padding:10px; background: rgba(255,255,255,0.5); border-radius:10px; }
+    .seat { width:38px; height:36px; border-radius:6px; display:grid; place-items:center; font-size:12px; font-weight:700; color:white; box-shadow: 0 3px 6px rgba(7,54,69,0.07); }
+    .seat.available { background: #3ddc97; } /* green */
+    .seat.occupied { background: #ff6b6b; } /* red */
+    .seat.reserved { background: #6b9cff; } /* blue */
+    .legend { font-size:13px; display:flex; gap:10px; align-items:center; }
+    .legend-item { display:flex; gap:8px; align-items:center; font-size:13px; color:#073645; }
+    .swatch { width:14px; height:14px; border-radius:3px; box-shadow: inset 0 -2px 0 rgba(0,0,0,0.06); }
+
+    /* Right column - large seat panel + live card */
+    .right { display:flex; flex-direction:column; gap:20px; }
+    .big-seat { padding:22px; border-radius:16px; display:flex; gap:20px; align-items:flex-start; justify-content:space-between; flex-wrap:wrap; min-height:220px; }
+    .seat-canvas { width:460px; max-width:100%; background: linear-gradient(180deg, rgba(255,255,255,0.9), rgba(255,255,255,0.85)); padding:18px; border-radius:12px; box-shadow: 0 10px 30px rgba(7,54,69,0.06); }
+    .seat-canvas h3 { margin:0 0 8px 0; color:#073645; }
+    .seat-grid-lg { display:grid; grid-template-columns: repeat(8,44px); gap:10px; padding:8px; }
+    .seat-lg { width:44px; height:40px; border-radius:6px; display:grid; place-items:center; font-size:12px; font-weight:700; color:white; box-shadow: 0 4px 12px rgba(7,54,69,0.06); transition: transform .08s ease; }
+    .seat-lg:hover { transform: translateY(-4px); }
+
+    /* Summary box */
+    .summary { width:200px; padding:12px; border-radius:10px; background: rgba(255,255,255,0.7); font-size:14px; color:#073645; box-shadow: 0 6px 14px rgba(7,54,69,0.05); }
+    .summary .row { display:flex; justify-content:space-between; margin-bottom:6px; }
+
+    /* Live tracking mobile card */
+    .mobile-card { width:320px; max-width:100%; margin: 0 auto; border-radius:18px; padding:16px; background: linear-gradient(180deg, rgba(255,255,255,0.95), rgba(245,255,255,0.95)); box-shadow: 0 16px 40px rgba(7,54,69,0.08); border:1px solid rgba(0,0,0,0.04); }
+    .map-mock { height:320px; border-radius:12px; background: linear-gradient(180deg,#e6f8ff, #f2fff9); position:relative; overflow:hidden; margin-bottom:12px; display:flex; align-items:center; justify-content:center; }
+    /* nodes */
+    .node { position:absolute; width:44px; height:44px; border-radius:50%; display:flex; align-items:center; justify-content:center; color:white; font-weight:800; font-size:12px; box-shadow:0 6px 14px rgba(7,54,69,0.08); }
+    .node.stop { background: #6b9cff; }
+    .node.bus { background: #00c2a8; width:56px; height:56px; }
+    /* route lines (decorative) */
+    .route { position:absolute; stroke:#00a89b; stroke-width:4; fill:none; opacity:0.9; filter: drop-shadow(0 6px 10px rgba(0,0,0,0.06)); }
+    .card-footer { display:flex; align-items:center; gap:10px; justify-content:space-between; }
+    .btn { padding:10px 14px; border-radius:10px; font-weight:700; border:none; cursor:pointer; box-shadow:0 6px 12px rgba(7,54,69,0.06); background: linear-gradient(180deg,#00d49b,#00b28c); color:white; }
+
+    /* small details */
+    .muted { color: rgba(7,54,69,0.6); font-size:13px; }
+    .micro { font-size:12px; color:rgba(7,54,69,0.55); }
+    .center { text-align:center; }
+
+    /* Responsive */
+    @media (max-width:980px) {
+      .app { grid-template-columns: 1fr; padding:12px; gap:18px; }
+      .right { order:2; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <!-- LEFT COLUMN -->
+    <div class="panel">
+      <div class="topbar">
+        <div class="title">Hello Tracking <span class="micro">● live</span></div>
+        <div class="lang-toggle" id="langToggle">EN ▼</div>
+      </div>
+
+      <div class="search">
+        <input id="searchInput" placeholder="Search for bus or route..." />
+        <button class="icon-btn" id="micBtn" title="Voice (simulated)">
+          <!-- simple mic icon -->
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden>
+            <path d="M12 14a3 3 0 0 0 3-3V6a3 3 0 0 0-6 0v5a3 3 0 0 0 3 3z" stroke="#073645" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+            <path d="M19 11v1a7 7 0 0 1-14 0v-1" stroke="#073645" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+            <path d="M12 19v3" stroke="#073645" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </button>
+      </div>
+
+      <div class="actions">
+        <div class="action" data-action="track">
+          <div class="aicon">🚍</div>
+          <div>
+            <h4>Track Bus</h4>
+            <p>Live location & ETA</p>
+          </div>
+        </div>
+        <div class="action" data-action="seat">
+          <div class="aicon">💺</div>
+          <div>
+            <h4>Seat Availability</h4>
+            <p>Check seats on board</p>
+          </div>
+        </div>
+        <div class="action" data-action="nearby">
+          <div class="aicon">📍</div>
+          <div>
+            <h4>Nearby Stops</h4>
+            <p>Find stops near you</p>
+          </div>
+        </div>
+        <div class="action" data-action="call">
+          <div class="aicon">📞</div>
+          <div>
+            <h4>Call for Bus Info</h4>
+            <p>Contact support</p>
+          </div>
+        </div>
+      </div>
+
+      <div style="margin-top:8px;">
+        <div class="seat-box">
+          <div style="flex:1">
+            <div style="font-weight:700; margin-bottom:6px; color:#073645;">Seat Availability</div>
+            <div class="seat-grid" id="miniSeatGrid" aria-hidden>
+              <!-- seats will be injected -->
+            </div>
+          </div>
+          <div style="min-width:120px;">
+            <div class="legend" style="flex-direction:column; align-items:flex-start;">
+              <div class="legend-item"><div class="swatch" style="background:#3ddc97"></div> Available</div>
+              <div class="legend-item"><div class="swatch" style="background:#ff6b6b"></div> Occupied</div>
+              <div class="legend-item"><div class="swatch" style="background:#6b9cff"></div> Reserved</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- RIGHT COLUMN -->
+    <div class="right">
+      <!-- Big Seat Panel -->
+      <div class="panel big-seat">
+        <div class="seat-canvas">
+          <h3>Seat Availability — Bus 12 • City Center Route</h3>
+          <div class="seat-grid-lg" id="seatGridLarge">
+            <!-- larger seat grid injected by JS -->
+          </div>
+        </div>
+
+        <div class="summary">
+          <div style="font-weight:800; margin-bottom:8px;">Summary</div>
+          <div class="row"><div class="muted">Total seats</div><div id="totalSeats">32</div></div>
+          <div class="row"><div class="muted">Available</div><div id="availableSeats">15</div></div>
+          <div class="row"><div class="muted">Occupied</div><div id="occupiedSeats">10</div></div>
+          <div class="row"><div class="muted">Reserved</div><div id="reservedSeats">7</div></div>
+          <div style="height:12px;"></div>
+          <div class="micro">Last update: <span id="lastUpdate">--</span></div>
+        </div>
+      </div>
+
+      <!-- Live Tracking Mobile Card -->
+      <div class="panel center">
+        <div class="mobile-card" id="mobileCard">
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+            <div style="font-weight:800;">Live Bus Tracking</div>
+            <div class="micro">Bus 31A</div>
+          </div>
+          <div class="map-mock" id="mapMock">
+            <!-- decorative svg route -->
+            <svg class="route" width="100%" height="100%" viewBox="0 0 600 360" preserveAspectRatio="none" style="position:absolute; inset:0;">
+              <path id="routePath" d="M40 260 C140 160 240 280 320 200 C420 120 520 200 560 160" />
+            </svg>
+
+            <!-- stops + bus nodes -->
+            <div class="node stop" style="left:8%; top:68%;">A</div>
+            <div class="node stop" style="left:28%; top:48%;">B</div>
+            <div class="node stop" style="left:48%; top:60%;">C</div>
+            <div class="node stop" style="left:70%; top:40%;">D</div>
+            <div class="node bus" id="busNode" style="left:40%; top:68%;">🚍</div>
+          </div>
+
+          <div class="card-footer">
+            <div>
+              <div style="font-weight:800;">BUS 31A</div>
+              <div class="micro">To: City Center • ETA: <span id="eta">5 mins</span></div>
+            </div>
+            <div style="display:flex; gap:8px; align-items:center;">
+              <button class="btn" id="directionsBtn">Get Directions</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    /* Simple frontend logic to populate seats and simulate updates */
+    (function(){
+  
+      const total = 32;
+      const seatStates = []; // "available" | "occupied" | "reserved"
+
+      // helper random
+      function randInt(a,b){ return Math.floor(Math.random()*(b-a+1))+a; }
+
+      // initialize random seat states
+      for(let i=0;i<total;i++){
+        const r = Math.random();
+        seatStates.push(r < 0.55 ? 'available' : (r < 0.85 ? 'occupied' : 'reserved'));
+      }
+
+      // DOM refs
+      const miniGrid = document.getElementById('miniSeatGrid');
+      const largeGrid = document.getElementById('seatGridLarge');
+      const totalSeatsEl = document.getElementById('totalSeats');
+      const availableEl = document.getElementById('availableSeats');
+      const occupiedEl = document.getElementById('occupiedSeats');
+      const reservedEl = document.getElementById('reservedSeats');
+      const lastUpdateEl = document.getElementById('lastUpdate');
+      const etaEl = document.getElementById('eta');
+      const busNode = document.getElementById('busNode');
+
+      totalSeatsEl.textContent = total;
+
+      function renderSeats(){
+        miniGrid.innerHTML = '';
+        largeGrid.innerHTML = '';
+        let a=0,o=0,r=0;
+        for(let i=0;i<total;i++){
+          const s = seatStates[i];
+          // mini seat
+          const mini = document.createElement('div');
+          mini.className = 'seat ' + s;
+          mini.textContent = i+1;
+          miniGrid.appendChild(mini);
+          // large seat
+          const lg = document.createElement('div');
+          lg.className = 'seat-lg ' + s;
+          lg.textContent = i+1;
+          lg.title = 'Seat ${i+1} — ${s}';
+          lg.addEventListener('click', () => {
+            alert('Seat ${i+1} is ${s}.');
+          });
+          largeGrid.appendChild(lg);
+          if(s==='available') a++;
+          if(s==='occupied') o++;
+          if(s==='reserved') r++;
+        }
+        availableEl.textContent = a;
+        occupiedEl.textContent = o;
+        reservedEl.textContent = r;
+        lastUpdateEl.textContent = new Date().toLocaleTimeString();
+      }
+
+      renderSeats();
+
+      // Simulate seat status changes every 9s
+      setInterval(()=> {
+        // randomly flip 1-3 seat statuses
+        const changes = randInt(1,3);
+        for(let j=0;j<changes;j++){
+          const idx = randInt(0,total-1);
+          const curr = seatStates[idx];
+          // choose new state different from current
+          let choices = ['available','occupied','reserved'].filter(x=>x!==curr);
+          seatStates[idx] = choices[randInt(0,choices.length-1)];
+        }
+        renderSeats();
+      }, 9000);
+
+      // Simulate moving bus along path using CSS left/top updates
+      const pathPoints = [
+        {left: 0.08, top: 0.68},
+        {left: 0.16, top: 0.62},
+        {left: 0.28, top: 0.48},
+        {left: 0.38, top: 0.56},
+        {left: 0.48, top: 0.6},
+        {left: 0.58, top: 0.52},
+        {left: 0.7, top: 0.4},
+        {left: 0.82, top: 0.36}
+      ];
+      let idx = 0;
+      function moveBus(){
+        idx = (idx+1) % pathPoints.length;
+        const p = pathPoints[idx];
+        busNode.style.left = (p.left*100) + '%';
+        busNode.style.top = (p.top*100) + '%';
+        // update ETA roughly
+        const eta = Math.max(1, Math.round((pathPoints.length - idx) * 2));
+        etaEl.textContent = eta + ' mins';
+      }
+      // start with a little offset
+      setTimeout(()=> {
+        moveBus();
+        setInterval(moveBus, 3500);
+      }, 500);
+
+      // action buttons - simple interactions
+      document.querySelectorAll('.action').forEach(el =>{
+        el.addEventListener('click', ()=> {
+          const act = el.dataset.action;
+          if(act === 'track'){
+            // scroll to mobile card
+            document.getElementById('mobileCard').scrollIntoView({ behavior: 'smooth', block: 'center' });
+            el.animate([{ transform:'scale(1)'},{ transform:'scale(0.98)'},{ transform:'scale(1)' }], { duration:240 });
+          } else if(act === 'seat'){
+            document.getElementById('seatGridLarge').scrollIntoView({ behavior:'smooth', block:'center' });
+          } else if(act === 'nearby'){
+            alert('Nearby stops: Showing stops within 1 km (demo).');
+          } else if(act === 'call'){
+            alert('Call initiated to transport helpline (demo).');
+          }
+        });
+      });
+
+      // mic simulated
+      document.getElementById('micBtn').addEventListener('click', ()=>{
+        const q = prompt('Simulated voice input — type bus number or stop:','31A');
+        if(q) {
+          document.getElementById('searchInput').value = q;
+          alert('Searched for: ' + q);
+        }
+      });
+
+      // language toggle (demo)
+      document.getElementById('langToggle').addEventListener('click', ()=>{
+        const el = document.getElementById('langToggle');
+        el.textContent = el.textContent.trim() === 'EN ▼' ? 'ਪੰ▼' : 'EN ▼';
+      });
+
+      // directions button (demo)
+      document.getElementById('directionsBtn').addEventListener('click', ()=>{
+        alert('Opening directions to next stop (demo).');
+      });
+
+      // quick accessibility: keyboard Enter on search triggers track
+      document.getElementById('searchInput').addEventListener('keydown', (e)=>{
+        if(e.key === 'Enter'){
+          alert('Searching for: ' + e.target.value);
+        }
+      });
+
+    });
+  </script>
+</body>
+</html>
